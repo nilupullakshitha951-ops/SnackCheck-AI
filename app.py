@@ -17,6 +17,10 @@ from reportlab.platypus import (
     Table, TableStyle, Image
 )
 
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
     page_title="SnackCheck AI",
     page_icon="🍟",
@@ -24,6 +28,7 @@ st.set_page_config(
 )
 
 st.title("🍟 SnackCheck AI")
+
 st.subheader(
     "Snack Food Chemical Assessment and "
     "Machine Learning Prediction System"
@@ -34,7 +39,9 @@ st.info(
     "Machine learning models were trained using simulated data."
 )
 
+# --------------------------------------------------
 # MODEL CONFIGURATION
+# --------------------------------------------------
 
 MODEL_FOLDER = "Models"
 
@@ -50,9 +57,16 @@ available_models = {
     if os.path.exists(os.path.join(MODEL_FOLDER, filename))
 }
 
-# SIDEBAR
+# --------------------------------------------------
+# PRODUCT INFORMATION
+# --------------------------------------------------
 
 st.sidebar.header("Product Information")
+
+product_name = st.sidebar.text_input(
+    "Product Name",
+    value="Product 01"
+)
 
 category = st.sidebar.selectbox(
     "Snack Category",
@@ -66,29 +80,39 @@ category = st.sidebar.selectbox(
 
 storage_day = st.sidebar.slider(
     "Storage Day",
-    0, 42, 28, 7
+    min_value=0,
+    max_value=42,
+    value=28,
+    step=7
 )
 
 if available_models:
+
     selected_model = st.sidebar.selectbox(
         "Machine Learning Model",
         list(available_models.keys())
     )
+
 else:
+
     selected_model = None
     st.sidebar.error("Trained models not found.")
 
+# --------------------------------------------------
 # LABORATORY MEASUREMENTS
+# --------------------------------------------------
 
 st.header("1. Actual Laboratory Measurements")
 
 st.write(
-    "Enter the measurements obtained from laboratory analysis."
+    "Enter the chemical measurements obtained "
+    "from laboratory analysis."
 )
 
 col1, col2 = st.columns(2)
 
 with col1:
+
     moisture = st.number_input(
         "Moisture (%)",
         min_value=0.0,
@@ -104,6 +128,7 @@ with col1:
     )
 
 with col2:
+
     salt = st.number_input(
         "Salt (%)",
         min_value=0.0,
@@ -125,13 +150,15 @@ actual_values = {
     "Peroxide Value": peroxide
 }
 
+# --------------------------------------------------
 # REFERENCE LIMITS
+# --------------------------------------------------
 
 st.header("2. Reference Limit Assessment")
 
 st.warning(
-    "Only enter reference limits verified using reliable "
-    "standards or scientific sources."
+    "Only enter reference limits verified using "
+    "reliable standards or scientific sources."
 )
 
 use_limits = st.checkbox(
@@ -144,7 +171,7 @@ reference_source = ""
 if use_limits:
 
     reference_source = st.text_input(
-        "Reference source / Standard / Publication"
+        "Reference Source / Standard / Publication"
     )
 
     for parameter in actual_values:
@@ -158,7 +185,7 @@ if use_limits:
                 min_value=0.0,
                 value=None,
                 key=f"min_{parameter}",
-                placeholder="Enter verified minimum"
+                placeholder="Verified minimum"
             )
 
             maximum = c2.number_input(
@@ -166,14 +193,17 @@ if use_limits:
                 min_value=0.0,
                 value=None,
                 key=f"max_{parameter}",
-                placeholder="Enter verified maximum"
+                placeholder="Verified maximum"
             )
 
             reference_limits[parameter] = (
-                minimum, maximum
+                minimum,
+                maximum
             )
 
+# --------------------------------------------------
 # ANALYSIS
+# --------------------------------------------------
 
 st.divider()
 
@@ -183,28 +213,52 @@ if st.button(
     use_container_width=True
 ):
 
-    st.session_state["analysis_requested"] = True
+    if not product_name.strip():
 
-    st.session_state["analysis_inputs"] = {
-        "category": category,
-        "storage_day": storage_day,
-        "model": selected_model,
-        "actual_values": actual_values,
-        "use_limits": use_limits,
-        "reference_limits": reference_limits,
-        "reference_source": reference_source
-    }
+        st.error("Please enter a Product Name.")
+
+    else:
+
+        st.session_state["analysis_requested"] = True
+
+        st.session_state["analysis_inputs"] = {
+            "product_name": product_name.strip(),
+            "category": category,
+            "storage_day": storage_day,
+            "model": selected_model,
+            "actual_values": actual_values,
+            "use_limits": use_limits,
+            "reference_limits": reference_limits,
+            "reference_source": reference_source
+        }
+
+# --------------------------------------------------
+# DISPLAY RESULTS
+# --------------------------------------------------
 
 if st.session_state.get("analysis_requested", False):
 
     data = st.session_state["analysis_inputs"]
 
+    product_name = data["product_name"]
     category = data["category"]
     storage_day = data["storage_day"]
     selected_model = data["model"]
     actual_values = data["actual_values"]
 
-    # ACTUAL RESULTS
+    st.success("Product Analysis Generated")
+
+    st.subheader("Product Information")
+
+    info1, info2, info3 = st.columns(3)
+
+    info1.metric("Product", product_name)
+    info2.metric("Category", category)
+    info3.metric("Storage Day", f"{storage_day} Days")
+
+    # --------------------------------------------------
+    # ACTUAL LAB RESULTS
+    # --------------------------------------------------
 
     actual_df = pd.DataFrame({
         "Chemical Parameter": list(actual_values.keys()),
@@ -219,7 +273,9 @@ if st.session_state.get("analysis_requested", False):
         hide_index=True
     )
 
+    # --------------------------------------------------
     # REFERENCE ASSESSMENT
+    # --------------------------------------------------
 
     st.header("4. Reference Limit Comparison")
 
@@ -232,26 +288,37 @@ if st.session_state.get("analysis_requested", False):
         for parameter, value in actual_values.items():
 
             minimum, maximum = data["reference_limits"].get(
-                parameter, (None, None)
+                parameter,
+                (None, None)
             )
 
             if minimum is None or maximum is None:
+
                 status = "Insufficient Data"
 
             elif minimum >= maximum:
+
                 status = "Invalid Reference Limits"
 
             elif minimum <= value <= maximum:
+
                 status = "Within Reference Range"
 
             else:
+
                 status = "Outside Reference Range"
 
             rows.append({
                 "Parameter": parameter,
                 "Measured Value": value,
-                "Minimum": minimum if minimum is not None else "Not entered",
-                "Maximum": maximum if maximum is not None else "Not entered",
+                "Minimum": (
+                    minimum if minimum is not None
+                    else "Not entered"
+                ),
+                "Maximum": (
+                    maximum if maximum is not None
+                    else "Not entered"
+                ),
                 "Assessment": status
             })
 
@@ -280,13 +347,13 @@ if st.session_state.get("analysis_requested", False):
         else:
 
             st.success(
-                "Within Entered Reference Limits. "
+                "Measurements are within entered reference limits. "
                 "This does not prove food safety."
             )
 
         st.caption(
-            "Reference source: " +
-            (data["reference_source"] or "Not provided")
+            "Reference source: "
+            + (data["reference_source"] or "Not provided")
         )
 
     else:
@@ -296,7 +363,9 @@ if st.session_state.get("analysis_requested", False):
             "have not been entered."
         )
 
-    # MACHINE LEARNING PREDICTION
+    # --------------------------------------------------
+    # MACHINE LEARNING
+    # --------------------------------------------------
 
     st.header("5. Machine Learning Prediction")
 
@@ -320,8 +389,9 @@ if st.session_state.get("analysis_requested", False):
 
             model = joblib.load(model_path)
 
-            # Hidden compatibility value for existing models.
-            # The dashboard and PDF do not display a brand.
+            # Compatibility input for existing trained models.
+            # This is not displayed as a real product brand.
+
             input_data = pd.DataFrame({
                 "Category": [category],
                 "Brand": ["Brand A"],
@@ -336,6 +406,20 @@ if st.session_state.get("analysis_requested", False):
                 "Chemical Parameter": list(actual_values.keys()),
                 "Predicted Value": prediction
             })
+
+            st.write("Selected Model:", selected_model)
+
+            st.dataframe(
+                prediction_df.style.format({
+                    "Predicted Value": "{:.2f}"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            # --------------------------------------------------
+            # ACTUAL VS PREDICTED
+            # --------------------------------------------------
 
             comparison_df = pd.DataFrame({
                 "Parameter": list(actual_values.keys()),
@@ -352,18 +436,6 @@ if st.session_state.get("analysis_requested", False):
                 comparison_df["Difference"].abs()
             )
 
-            st.write("Selected Model:", selected_model)
-
-            st.dataframe(
-                prediction_df.style.format({
-                    "Predicted Value": "{:.2f}"
-                }),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            # ACTUAL VS PREDICTED
-
             st.header("6. Actual vs Predicted Comparison")
 
             st.dataframe(
@@ -376,6 +448,8 @@ if st.session_state.get("analysis_requested", False):
                 use_container_width=True,
                 hide_index=True
             )
+
+            # GRAPH
 
             fig, ax = plt.subplots(figsize=(9, 4.5))
 
@@ -397,6 +471,7 @@ if st.session_state.get("analysis_requested", False):
             )
 
             ax.set_xticks(x)
+
             ax.set_xticklabels(
                 comparison_df["Parameter"],
                 rotation=15,
@@ -433,7 +508,9 @@ if st.session_state.get("analysis_requested", False):
         st.error("Prediction could not be completed.")
         st.code(prediction_error)
 
+    # --------------------------------------------------
     # PDF REPORT
+    # --------------------------------------------------
 
     st.header("7. Download Complete PDF Report")
 
@@ -461,17 +538,26 @@ if st.session_state.get("analysis_requested", False):
         ))
 
         story = [
-            Paragraph("SnackCheck AI", styles["ReportTitle"]),
+
             Paragraph(
-                "Snack Food Chemical Assessment and ML Report",
+                "SnackCheck AI",
+                styles["ReportTitle"]
+            ),
+
+            Paragraph(
+                "Snack Food Chemical Assessment "
+                "and Machine Learning Report",
                 styles["Heading2"]
             ),
+
             Spacer(1, 10),
 
             Paragraph(
+                f"<b>Product Name:</b> {product_name}<br/>"
                 f"<b>Category:</b> {category}<br/>"
-                f"<b>Storage Day:</b> {storage_day}<br/>"
-                f"<b>Selected Model:</b> {selected_model or 'Unavailable'}",
+                f"<b>Storage Day:</b> {storage_day} Days<br/>"
+                f"<b>Selected Model:</b> "
+                f"{selected_model or 'Unavailable'}",
                 styles["BodyText"]
             ),
 
@@ -485,7 +571,9 @@ if st.session_state.get("analysis_requested", False):
 
         def make_table(df):
 
-            values = [list(map(str, df.columns))]
+            values = [
+                list(map(str, df.columns))
+            ]
 
             for row in df.itertuples(index=False, name=None):
 
@@ -496,17 +584,27 @@ if st.session_state.get("analysis_requested", False):
                     for v in row
                 ])
 
-            table = Table(values, repeatRows=1)
+            table = Table(
+                values,
+                repeatRows=1
+            )
 
             table.setStyle(TableStyle([
+
                 ("BACKGROUND", (0, 0), (-1, 0),
                  colors.HexColor("#D9EAF7")),
+
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+
                 ("FONTSIZE", (0, 0), (-1, -1), 8),
+
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1),
                  [colors.white, colors.HexColor("#F4F7FA")])
+
             ]))
 
             return table
@@ -526,19 +624,23 @@ if st.session_state.get("analysis_requested", False):
 
             story.append(make_table(assessment_df))
 
-            story.append(Paragraph(
-                "Reference source: " +
-                (data["reference_source"] or "Not provided"),
-                styles["BodyText"]
-            ))
+            story.append(
+                Paragraph(
+                    "Reference source: "
+                    + (data["reference_source"] or "Not provided"),
+                    styles["BodyText"]
+                )
+            )
 
         else:
 
-            story.append(Paragraph(
-                "No verified reference limits were entered. "
-                "No food safety classification was made.",
-                styles["BodyText"]
-            ))
+            story.append(
+                Paragraph(
+                    "No verified reference limits were entered. "
+                    "No food safety classification was made.",
+                    styles["BodyText"]
+                )
+            )
 
         story.append(Spacer(1, 12))
 
@@ -585,11 +687,13 @@ if st.session_state.get("analysis_requested", False):
 
         else:
 
-            story.append(Paragraph(
-                "Prediction unavailable: " +
-                str(prediction_error),
-                styles["BodyText"]
-            ))
+            story.append(
+                Paragraph(
+                    "Prediction unavailable: "
+                    + str(prediction_error),
+                    styles["BodyText"]
+                )
+            )
 
         story.append(Spacer(1, 15))
 
@@ -600,16 +704,19 @@ if st.session_state.get("analysis_requested", False):
             )
         )
 
-        story.append(Paragraph(
-            "The machine learning models used in this demonstration "
-            "were trained using simulated data. Their predictions are "
-            "not validated experimental results. Actual laboratory "
-            "measurements and model predictions are reported separately. "
-            "Reference comparisons depend on verified limits, units "
-            "and suitable analytical methods. Being within an entered "
-            "reference range does not independently prove food safety.",
-            styles["BodyText"]
-        ))
+        story.append(
+            Paragraph(
+                "The machine learning models used in this demonstration "
+                "were trained using simulated data. Their predictions "
+                "are not validated experimental results. Actual "
+                "laboratory measurements and model predictions are "
+                "reported separately. Reference comparisons depend "
+                "on verified limits, units and suitable analytical "
+                "methods. Being within an entered reference range "
+                "does not independently prove food safety.",
+                styles["BodyText"]
+            )
+        )
 
         document.build(story)
 
